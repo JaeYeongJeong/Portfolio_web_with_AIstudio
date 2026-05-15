@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isValidReview(data) {
+      return data.nickname is string && data.nickname.size() > 0 && data.nickname.size() <= 20
+          && data.content is string && data.content.size() > 0 && data.content.size() <= 500
+          && data.createdAt == request.time;
+    }
+
+    // Reviews collection: Publicly accessible as per user request
+    match /reviews/{reviewId} {
+      allow list: if true;
+      allow get: if true;
+      allow create: if isValidReview(request.resource.data);
+      allow delete: if true; // User specifically asked for anyone to be able to delete
+      allow update: if false; // No editing, only posting and deleting
+    }
+  }
+}

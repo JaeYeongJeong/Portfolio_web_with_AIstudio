@@ -1,0 +1,31 @@
+{
+  "entities": {
+    "Review": {
+      "title": "Review",
+      "description": "A guestbook review/message entry.",
+      "type": "object",
+      "properties": {
+        "nickname": {
+          "type": "string",
+          "description": "The nickname of the reviewer."
+        },
+        "content": {
+          "type": "string",
+          "description": "The content of the review."
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "google.protobuf.Timestamp",
+          "description": "Server-side timestamp of creation."
+        }
+      },
+      "required": ["nickname", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "reviews": {
+      "schema": "Review",
+      "description": "Collection of public reviews."
+    }
+  }
+}
