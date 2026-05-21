@@ -16,12 +16,14 @@ import {
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/src/lib/utils";
-import { sendMessage } from "@/src/services/gemini";
+import { sendRagMessage, Source } from "@/src/services/rag";
 
 interface Message {
   role: "user" | "bot";
   content: string;
   timestamp: string;
+  sources?: Source[];
+  responseTime?: string;
 }
 
 interface Conversation {
@@ -169,17 +171,18 @@ export default function Chat() {
     setInput("");
     setIsLoading(true);
 
-    try {
-      const history = updatedMessages.map(m => ({
-        role: m.role === "user" ? "user" : "model",
-        content: m.content
-      }));
+    const startTime = performance.now();
 
-      const responseText = await sendMessage(history);
+    try {
+      const res = await sendRagMessage(userInput);
+      const endTime = performance.now();
+      const responseTime = ((endTime - startTime) / 1000).toFixed(2);
 
       const botMsg: Message = {
         role: "bot",
-        content: responseText,
+        content: res.answer,
+        sources: res.sources,
+        responseTime: `${responseTime}초`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
 
@@ -187,8 +190,20 @@ export default function Chat() {
       setMessages(finalMessages);
       saveMessagesLocally(convId, finalMessages);
       updateConversationStatus(convId);
-    } catch (error) {
-      console.error("Gemini Error:", error);
+    } catch (error: any) {
+      console.error("RAG API Error:", error);
+      const errorMessage = error instanceof Error ? error.message : "알 수 없는 에러가 발생했습니다.";
+      
+      const botMsg: Message = {
+        role: "bot",
+        content: `⚠️ **오류 발생:** ${errorMessage}\n\n서버 상태를 확인하거나 잠시 후 다시 시도해 주세요.`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+
+      const finalMessages = [...updatedMessages, botMsg];
+      setMessages(finalMessages);
+      saveMessagesLocally(convId, finalMessages);
+      updateConversationStatus(convId);
     } finally {
       setIsLoading(false);
     }
@@ -329,10 +344,20 @@ export default function Chat() {
                       <div className="text-sm font-medium leading-relaxed prose prose-sm max-w-none prose-headings:text-primary prose-a:text-primary">
                         <ReactMarkdown>{msg.content}</ReactMarkdown>
                       </div>
+
                     </div>
-                    <span className="text-[10px] font-mono font-bold text-zinc-400 uppercase tracking-widest px-1">
-                      {msg.role === "bot" ? "AI Assistant" : "You"} • {msg.timestamp}
-                    </span>
+                    <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold text-zinc-400 uppercase tracking-widest px-1">
+                      <span>{msg.role === "bot" ? "AI Assistant" : "You"} • {msg.timestamp}</span>
+                      {msg.role === "bot" && msg.responseTime && (
+                        <>
+                          <span>•</span>
+                          <span className="text-emerald-500 flex items-center gap-0.5">
+                            <RocketIcon className="w-3 h-3 animate-pulse text-emerald-500" />
+                            응답 속도: {msg.responseTime}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </motion.div>
               ))}
@@ -365,23 +390,36 @@ export default function Chat() {
               ))}
             </div>
             
-            <div className="relative flex items-center gap-3">
+            <form 
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSend();
+              }}
+              className="relative flex items-center gap-3"
+            >
               <input
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleSend()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    if (e.nativeEvent.isComposing) {
+                      e.stopPropagation();
+                      return;
+                    }
+                  }
+                }}
                 placeholder="프로젝트에 대해 물어보세요..."
                 className="flex-1 pl-6 pr-12 py-4 bg-white border border-outline-variant rounded-2xl focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/5 transition-all text-sm font-medium shadow-sm"
               />
               <button
-                onClick={handleSend}
+                type="submit"
                 disabled={isLoading || !input.trim()}
                 className="absolute right-2 p-3 bg-primary text-white rounded-xl hover:opacity-90 active:scale-90 transition-all disabled:opacity-50 disabled:grayscale"
               >
                 <SendIcon className="w-5 h-5" />
               </button>
-            </div>
+            </form>
             <p className="text-[10px] text-center text-zinc-400 mt-4 font-mono font-bold uppercase tracking-[0.2em] opacity-60">
               Powered by DevJeong LLM Integration
             </p>

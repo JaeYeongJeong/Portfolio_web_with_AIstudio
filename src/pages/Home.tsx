@@ -104,17 +104,17 @@ export default function Home() {
           <SkillCard 
             icon={Smartphone} 
             title="Frontend" 
-            skills={["JavaScript", "TypeScript", "React", "ReactNative", "TailwindCSS"]} 
+            skills={["JavaScript", "TypeScript", "React", "ReactNative"]} 
           />
           <SkillCard 
             icon={Database} 
             title="Backend" 
-            skills={["Python", "Express", "Node.js", "MongoDB", "PostgreSQL"]} 
+            skills={["Python", "Express", "MongoDB"]} 
           />
           <SkillCard 
             icon={Cloud} 
-            title="Cloud & Ops" 
-            skills={["AWS", "Docker", "Git", "GitHub Actions", "Vercel"]} 
+            title="DevOps" 
+            skills={["AWS", "Docker"]} 
           />
         </div>
       </section>
